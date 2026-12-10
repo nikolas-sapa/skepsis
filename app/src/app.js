@@ -268,6 +268,7 @@
     s.items = s.items && typeof s.items === "object" ? s.items : {};
     s.badges = s.badges && typeof s.badges === "object" ? s.badges : {};
     s.decode = s.decode && typeof s.decode === "object" ? s.decode : {};
+    s.greekDaily = s.greekDaily && typeof s.greekDaily === "object" ? s.greekDaily : {};
     s.freezes = typeof s.freezes === "number" && !isNaN(s.freezes) ? s.freezes : 1;
     return s;
   }
@@ -402,7 +403,7 @@
   }
 
   // ---------- UI state ----------
-  const ui = { tab: "learn", overlay: null, teachFilter: "all", teachQuery: "", boardMode: "week", confirmReset: false };
+  const ui = { tab: "learn", overlay: null, teachFilter: "all", teachQuery: "", boardMode: "week", confirmReset: false, dailyOpenedFor: null };
   // The team board needs claude.ai's shared storage; the public website gets the anonymous weekly board instead.
   const TABS = [
     { id: "learn", label: "Learn", icon: I.trail },
@@ -422,7 +423,7 @@
   addEventListener("hashchange", () => {
     if (run) closeRun();
     const h = location.hash.slice(1);
-    if (TABS.some((t) => t.id === h) && h !== ui.tab) { ui.tab = h; render(); }
+    if ((h === "daily" || TABS.some((t) => t.id === h)) && h !== ui.tab) { ui.tab = h; render(); }
   });
   function rerenderTab() { if (!ui.overlay) render(); }
 
@@ -455,10 +456,14 @@
     // new visitors, most within 3 seconds). The claude.ai version keeps it for the team-board opt-in.
     if (!S.onboarded && !IN_CLAUDE) { S.onboarded = true; save(); track("onboarding_completed", { goal_xp: S.goal, auto: true }); }
     if (!S.onboarded) { app().innerHTML = topbar() + onboarding(); bindOnboarding(); return; }
-    const body = { learn: learnView, agora: agoraView, board: boardView, teach: teachView, me: meView }[ui.tab]();
+    const body = { learn: learnView, agora: agoraView, board: boardView, teach: teachView, me: meView, daily: greekDailyView }[ui.tab]();
     const learnCls = ui.tab === "learn" ? ` view-learn${!Object.keys(S.done).length && !S.xp ? " fresh" : ""}` : "";
     app().innerHTML = topbar(tabbar()) + `<main class="view${learnCls}">${body}${siteNote(ui.tab !== "learn")}</main>`;
     bindCommon();
+    if (ui.tab === "daily" && ui.dailyOpenedFor !== today()) {
+      ui.dailyOpenedFor = today();
+      track("greek_daily_opened", { answered: greekDailyRows().filter((r) => r.answered).length });
+    }
     if (ui.tab === "agora") fillNames();
   }
 
@@ -613,7 +618,7 @@
       ${learnRail(learned, due, rod, "home", !!Object.keys(S.done).length)}
       <div class="trailwrap">${trail()}</div>`;
   }
-  /** One small word puzzle a day. It never touches XP or the streak: a low-pressure reason to come back. */
+  /** One small word puzzle a day: low-pressure retrieval practice that still counts toward the daily habit. */
   function dailyDecodeCard() {
     const t = today();
     const dd = E.dailyDecode(IX, t);
@@ -621,7 +626,7 @@
     const done = S.decode[t];
     if (done) {
       return `<section class="card rotd ddecode">
-        <div class="row" style="justify-content:space-between"><span class="eyebrow">Daily decode</span><span class="dd-result ${done.correct ? "right" : "wrong"}">${done.correct ? "Cracked" : "Missed"}</span></div>
+        <div class="row" style="justify-content:space-between"><span class="eyebrow">Daily decode</span><span class="dd-result ${done.correct ? "right" : "wrong"}">${done.correct ? "Cracked" : "Missed"}${done.xp ? ` · +${done.xp} XP` : ""}</span></div>
         <div class="ddword">${esc(q.word)}</div>
         <p style="font-weight:800">${done.correct ? `You got it: ${esc(q.answer)}` : `You picked “${esc(done.picked)}”. It means ${esc(q.answer)}.`}</p>
         <p class="muted" style="font-weight:700">${esc(q.explain)}</p>
@@ -632,7 +637,91 @@
       <div class="row" style="justify-content:space-between"><span class="eyebrow">Daily decode</span><span class="muted" style="font-size:12px;font-weight:800">one try</span></div>
       <p class="ddprompt">What does <span class="ddword">${esc(q.word)}</span> mean?</p>
       <div class="ddopts">${q.options.map((o) => `<button class="ddopt" data-decode="${esc(o)}">${esc(o)}</button>`).join("")}</div>
-      <p class="muted" style="font-size:13px;font-weight:700">Hint: look for <b>${esc(dd.item.root)}</b> = ${esc(dd.item.m)}.</p>
+      <p class="muted" style="font-size:13px;font-weight:700">Hint: look for <b>${esc(dd.item.root)}</b> = ${esc(dd.item.m)}. Counts toward your streak.</p>
+    </section>`;
+  }
+
+  /** Deterministic state for the shareable five-word Is-it-Greek game. */
+  function greekDailyGame(t = today()) {
+    const words = E.dailyOrigins(IX, t);
+    const stored = S.greekDaily[t];
+    const game = stored && typeof stored === "object" ? stored : { answers: {}, last: null };
+    if (!game.answers || typeof game.answers !== "object") game.answers = {};
+    return { words, game, answers: game.answers };
+  }
+  function greekDailyRows(t = today()) {
+    const { words, answers } = greekDailyGame(t);
+    return words.map((it, i) => {
+      const answered = Object.prototype.hasOwnProperty.call(answers, it.id);
+      return { it, i, answered, ok: answered && answers[it.id] === it.greek };
+    });
+  }
+  function greekDailyTeaser() {
+    const rows = greekDailyRows();
+    const done = rows.filter((r) => r.answered).length;
+    const complete = done === rows.length;
+    const score = rows.filter((r) => r.ok).length;
+    return `<section class="card greektease">
+      <div style="min-width:0"><div class="eyebrow">Daily game</div><h3>Is it Greek?</h3><p class="muted" style="font-weight:700">${complete ? `${score}/${rows.length} today` : done ? `${done}/${rows.length} answered` : "5 everyday words. Greek or not?"}</p></div>
+      <a class="btn small" href="#daily">${complete ? "Results" : done ? "Finish" : "Play"}</a>
+    </section>`;
+  }
+  function greekDailyView() {
+    const t = today();
+    const { words, game } = greekDailyGame(t);
+    const rows = greekDailyRows(t);
+    const complete = rows.every((r) => r.answered);
+    const score = rows.filter((r) => r.ok).length;
+    const dots = `<div class="gdots" aria-label="${rows.filter((r) => r.answered).length} of ${rows.length} answered">${rows.map((r) => `<span class="gdot ${r.answered ? (r.ok ? "right" : "wrong") : ""}"></span>`).join("")}</div>`;
+    if (complete && !game.last) {
+      const squares = rows.map((r) => `<span class="gsquare ${r.ok ? "right" : "wrong"}" aria-hidden="true"></span>`).join("");
+      const next = E.nextNode(IX, S);
+      return `<section class="greekdaily">
+        <div class="eyebrow">Daily game · ${esc(fmtDay(t))}</div>
+        <h1>Is it Greek?</h1>
+        <section class="card" style="display:flex;flex-direction:column;gap:12px;text-align:center">
+          ${dots}
+          <h2 class="tnum">${score}/${rows.length}</h2>
+          ${game.xp ? `<div class="dd-result right" style="align-self:center">+${game.xp} XP · streak counts</div>` : ""}
+          <div class="gresult-grid" aria-label="${score} of ${rows.length} correct">${squares}</div>
+          <p class="muted" style="font-weight:700">${score === rows.length ? "A clean sweep. Homer is impressed." : score >= 3 ? "Solid. English is sneakier than it looks." : "English is full of impostors. Now you know."}</p>
+          <button class="btn block" data-greek-share>${I.copy} Copy result</button>
+          ${next ? `<button class="btn ghost block" data-start="${next.id}">Keep learning Greek · 2 min</button>` : ""}
+        </section>
+        <section class="card" style="display:flex;flex-direction:column;gap:10px">
+          <h3>Today’s words</h3>
+          ${rows.map((r) => `<div class="ganswer ${r.ok ? "right" : "wrong"}"><div style="min-width:0"><b>${esc(r.it.w)}</b><span>${r.it.greek ? "Greek" : "Not Greek"}</span></div><p>${esc(r.it.from)}</p></div>`).join("")}
+        </section>
+      </section>`;
+    }
+    const feedback = rows.find((r) => r.answered && r.it.id === game.last);
+    const current = feedback || rows.find((r) => !r.answered);
+    if (!current) return "";
+    if (feedback) {
+      const final = complete;
+      return `<section class="greekdaily">
+        <div class="eyebrow">Daily game · ${esc(fmtDay(t))}</div>
+        <h1>Is it Greek?</h1>
+        <section class="card" style="display:flex;flex-direction:column;gap:14px">
+          ${dots}
+          <div class="gfeedback ${feedback.ok ? "right" : "wrong"}"><b>${feedback.ok ? "Right." : "Not quite."}</b><span>${esc(feedback.it.w)} is ${feedback.it.greek ? "Greek" : "not Greek"}.</span></div>
+          <p class="muted" style="font-weight:700">${esc(feedback.it.from)}</p>
+          <button class="btn block" data-greek-next>${final ? "See results" : "Next word"}</button>
+        </section>
+      </section>`;
+    }
+    return `<section class="greekdaily">
+      <div class="eyebrow">Daily game · ${esc(fmtDay(t))}</div>
+      <h1>Is it Greek?</h1>
+      <p class="muted" style="font-weight:700">Five everyday words. One guess each. Finish once for +5 XP.</p>
+      <section class="card" style="display:flex;flex-direction:column;gap:16px">
+        ${dots}
+        <div style="text-align:center"><div class="eyebrow">Word ${current.i + 1} of ${rows.length}</div><div class="gword">${esc(current.it.w)}</div></div>
+        <div class="tfrow">
+          <button class="opt" data-greek="true">Greek</button>
+          <button class="opt" data-greek="false">Not Greek</button>
+        </div>
+      </section>
     </section>`;
   }
 
@@ -642,6 +731,7 @@
       ${ethicalBanner()}
       ${appCard(appWhere)}
       ${withFocus ? focusPicker() : ""}
+      ${greekDailyTeaser()}
       <section class="quick">
         <button class="tile" data-act="practice" ${learned < 2 ? "disabled" : ""}><span style="color:var(--olive)">${I.redo}</span><b>Practice</b><span>${learned < 2 ? "Unlocks after lesson 1" : due ? `${due} due for review` : "Strengthen weak spots"}</span></button>
         <button class="tile" data-act="rodeo"><span style="color:var(--flame)">${I.shoe}</span><b>Rodeo</b><span>8 seconds a question · best ${S.rodeoBest}</span></button>
@@ -811,9 +901,14 @@
       const dd = E.dailyDecode(IX, t);
       const picked = b.dataset.decode;
       const correct = picked === dd.question.answer;
-      S.decode[t] = { correct, picked };
+      const prevTodayXp = S.days[t] || 0;
+      const gained = correct ? 2 : 1;
+      E.addXp(S, t, gained);
+      const st = E.touchStreak(S, t);
+      S.decode[t] = { correct, picked, xp: gained };
       save();
-      track("daily_decode_answered", { correct, item_id: dd.item.id, word: dd.question.word });
+      trackDayProgress(prevTodayXp, st);
+      track("daily_decode_answered", { correct, item_id: dd.item.id, word: dd.question.word, xp: gained });
       if (correct) { sfx.right(); buzz(15); } else { sfx.wrong(); buzz([30, 40, 30]); }
       render();
     }));
@@ -823,6 +918,51 @@
       if (!done) return;
       track("daily_decode_shared", { correct: done.correct, item_id: dd.item.id });
       copyText(`Daily decode ${t}: I ${done.correct ? "cracked" : "missed"} “${dd.question.word}” on Skepsis.\n${dd.item.root} (${dd.item.gr}) = ${dd.item.m}.\n${location.origin}`);
+    });
+    root.querySelectorAll("[data-greek]").forEach((b) => b.addEventListener("click", () => {
+      const t = today();
+      const { words, game } = greekDailyGame(t);
+      const it = words.find((x) => !Object.prototype.hasOwnProperty.call(game.answers, x.id));
+      if (!it) return;
+      const picked = b.dataset.greek === "true";
+      const correct = picked === it.greek;
+      game.answers[it.id] = picked;
+      game.last = it.id;
+      S.greekDaily[t] = game;
+      const rows = greekDailyRows(t);
+      const done = rows.filter((r) => r.answered).length;
+      let st = null, prevTodayXp = 0;
+      if (done === rows.length && !game.xp) {
+        prevTodayXp = S.days[t] || 0;
+        game.xp = 5;
+        E.addXp(S, t, game.xp);
+        st = E.touchStreak(S, t);
+      }
+      save();
+      if (st) trackDayProgress(prevTodayXp, st);
+      track("greek_daily_answered", { correct, item_id: it.id, word: it.w, answered: done });
+      if (done === rows.length) track("greek_daily_completed", { score: rows.filter((r) => r.ok).length, words: rows.length, xp: game.xp || 0 });
+      if (correct) { sfx.right(); buzz(15); } else { sfx.wrong(); buzz([30, 40, 30]); }
+      render();
+    }));
+    const gn = root.querySelector("[data-greek-next]");
+    if (gn) gn.addEventListener("click", () => {
+      const t = today();
+      const { game } = greekDailyGame(t);
+      game.last = null;
+      S.greekDaily[t] = game;
+      save();
+      render();
+    });
+    const gs = root.querySelector("[data-greek-share]");
+    if (gs) gs.addEventListener("click", () => {
+      const t = today();
+      const rows = greekDailyRows(t);
+      if (!rows.every((r) => r.answered)) return;
+      const score = rows.filter((r) => r.ok).length;
+      const grid = rows.map((r) => r.ok ? "🟩" : "🟥").join("");
+      track("greek_daily_shared", { score, words: rows.length });
+      copyText(`Skepsis Is-it-Greek ${t}: ${score}/${rows.length}\n${grid}\n${location.origin}${location.pathname}#daily`);
     });
     root.querySelectorAll("[data-huddle]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); openHuddle(b.dataset.huddle); }));
     root.querySelectorAll("[data-goal]").forEach((b) => b.addEventListener("click", () => { const from = S.goal; S.goal = +b.dataset.goal; if (from !== S.goal) track("goal_changed", { from_xp: from, to_xp: S.goal }); save(); render(); }));
@@ -1352,7 +1492,7 @@
 
   // ---------- boot ----------
   const h = location.hash.slice(1);
-  if (TABS.some((t) => t.id === h)) ui.tab = h;
+  if (h === "daily" || TABS.some((t) => t.id === h)) ui.tab = h;
   trackAppOpened();
   render();
   // First visit to the public site: open lesson 1 right away, so the first screen is a one-tap

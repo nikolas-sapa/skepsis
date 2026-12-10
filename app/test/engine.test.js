@@ -107,6 +107,17 @@ test("daily decode is deterministic per day, valid, and rotates through roots", 
   assert.ok(seen.size > 4, `only ${seen.size} distinct roots in 30 days`);
 });
 
+test("daily Is-it-Greek set is deterministic, five distinct origin words, and rotates", () => {
+  const a = E.dailyOrigins(IX, "2026-12-10");
+  const b = E.dailyOrigins(IX, "2026-12-10");
+  assert.deepEqual(a.map((x) => x.id), b.map((x) => x.id));
+  assert.equal(a.length, 5);
+  assert.equal(new Set(a.map((x) => x.id)).size, 5);
+  assert.ok(a.every((x) => x.kind === "origin"));
+  const c = E.dailyOrigins(IX, "2026-12-11");
+  assert.notDeepEqual(c.map((x) => x.id), a.map((x) => x.id));
+});
+
 test("weekends never break a streak", () => {
   const s = E.freshState();
   E.touchStreak(s, "2026-10-30"); // Fri

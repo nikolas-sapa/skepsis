@@ -224,6 +224,35 @@ p { margin: 0; }
 :root[data-theme="dark"] .dd-result.right { color: var(--olive); } :root[data-theme="dark"] .dd-result.wrong { color: var(--clay); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .dd-result.right { color: var(--olive); } :root:not([data-theme="light"]) .dd-result.wrong { color: var(--clay); } }
 
+/* ---------- Is it Greek? daily game ---------- */
+.greektease { display: flex; align-items: center; justify-content: space-between; gap: 14px; border: 2px solid var(--brand); background: var(--brand-soft); }
+.greektease h3 { margin: 0; }
+.greektease p { margin: 2px 0 0; font-size: 14px; }
+.greektease .btn { flex: none; }
+.greekdaily { display: flex; flex-direction: column; gap: 14px; }
+.greekdaily h1 { margin: 0; }
+.gdots { display: flex; justify-content: center; gap: 7px; }
+.gdot { width: 10px; height: 10px; border-radius: 999px; background: var(--line); }
+.gdot.right { background: var(--olive); }
+.gdot.wrong { background: var(--clay); }
+.gword { margin-top: 4px; font-size: clamp(38px, 11vw, 58px); font-weight: 900; letter-spacing: -0.02em; line-height: 1.05; overflow-wrap: anywhere; }
+.gfeedback { display: flex; flex-direction: column; gap: 3px; padding: 12px; border-radius: 14px; font-weight: 800; }
+.gfeedback.right { background: var(--olive-soft); color: var(--olive-deep); }
+.gfeedback.wrong { background: var(--clay-soft); color: var(--clay-deep); }
+.gresult-grid { display: flex; justify-content: center; gap: 6px; }
+.gsquare { width: 28px; height: 28px; border-radius: 7px; box-shadow: inset 0 -4px 0 rgba(0,0,0,.12); }
+.gsquare.right { background: var(--olive); }
+.gsquare.wrong { background: var(--clay); }
+.ganswer { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border-radius: 12px; border-left: 5px solid var(--line); background: var(--surface-2); }
+.ganswer.right { border-left-color: var(--olive); }
+.ganswer.wrong { border-left-color: var(--clay); }
+.ganswer div { display: flex; justify-content: space-between; gap: 12px; }
+.ganswer span { color: var(--muted); font-size: 13px; font-weight: 900; text-transform: uppercase; letter-spacing: .04em; }
+.ganswer p { margin: 0; color: var(--muted); font-size: 14px; font-weight: 700; line-height: 1.35; }
+:root[data-theme="dark"] .gfeedback.right { color: var(--olive); }
+:root[data-theme="dark"] .gfeedback.wrong { color: var(--clay); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .gfeedback.right { color: var(--olive); } :root:not([data-theme="light"]) .gfeedback.wrong { color: var(--clay); } }
+
 /* ---------- trail ---------- */
 .unit { display: flex; flex-direction: column; gap: 6px; }
 .unit-head {

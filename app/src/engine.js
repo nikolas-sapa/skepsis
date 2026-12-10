@@ -71,6 +71,7 @@ const Engine = (() => {
       correct: 0,
       badges: {}, // badgeId -> dayKey
       decode: {}, // dayKey -> { correct, picked }
+      greekDaily: {}, // dayKey -> { answers: itemId -> picked greek?, last }
       updatedAt: 0,
     };
   }
@@ -453,6 +454,12 @@ const Engine = (() => {
     return { item: it, question: qDecode(ix, it, 2, rng(n + 20260101), { label: "Daily decode" }) };
   }
 
+  /** Five deterministic origin words per calendar day for the shareable Is-it-Greek game. */
+  function dailyOrigins(ix, key = dayKey(), count = 5) {
+    const n = Math.max(0, daysBetween("2026-01-01", key));
+    return shuffle(ix.origins, rng(n + 20261205)).slice(0, Math.min(count, ix.origins.length));
+  }
+
   /** Rodeo: fast 3-option questions from what you've learned (or unit 1 if you're new). */
   function rodeoQuestion(ix, s, r) {
     let pool = Object.keys(s.items).map((id) => ix.items.get(id)).filter((x) => x && x.kind !== "origin");
@@ -491,7 +498,7 @@ const Engine = (() => {
     GOALS, freshState, touchStreak, liveStreak, addXp, weekXp,
     INTERVALS, learn, grade, dueItems,
     indexCourse, pathNodes, nextNode, isUnlocked,
-    rng, shuffle, buildLesson, buildRoundup, buildPractice, dailyDecode, rodeoQuestion, qReview,
+    rng, shuffle, buildLesson, buildRoundup, buildPractice, dailyDecode, dailyOrigins, rodeoQuestion, qReview,
     labelOf, meaningOf, BADGES, awardBadges,
   };
 })();
