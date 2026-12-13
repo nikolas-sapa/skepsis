@@ -71,7 +71,7 @@
     logos: { color: "#4a2545", icon: "<svg aria-hidden=\"true\" viewBox=\"0 0 128 128\"><rect width=\"128\" height=\"128\" rx=\"30\" fill=\"#4a2545\"/><path d=\"M14 106q12-7 25 0t25 0 25 0 25 0\" fill=\"none\" stroke=\"#e2b54c\" stroke-width=\"5\" stroke-linecap=\"round\"/><path d=\"M26 66q0-20 17-23 11-2 21 5 10-7 21-5 17 3 17 23 0 26-38 26T26 66\" fill=\"#9ccb79\"/><circle cx=\"44\" cy=\"42\" r=\"14\" fill=\"#9ccb79\"/><circle cx=\"84\" cy=\"42\" r=\"14\" fill=\"#9ccb79\"/><circle cx=\"44\" cy=\"42\" r=\"10\" fill=\"#fff\"/><circle cx=\"84\" cy=\"42\" r=\"10\" fill=\"#fff\"/><circle cx=\"45\" cy=\"43\" r=\"6\" fill=\"#2b2420\"/><circle cx=\"85\" cy=\"43\" r=\"6\" fill=\"#2b2420\"/><path d=\"M48 70q16 11 32 0\" fill=\"none\" stroke=\"#2b2420\" stroke-width=\"4\" stroke-linecap=\"round\"/></svg>" },
   };
   /** Links to the other apps in the family, tagged so each app's analytics shows where visitors came from. */
-  const sisterLinks = () => FAMILY.filter((a) => a.id !== "skepsis").map((a) => `<a href="${a.url}/?utm_source=skepsis&utm_medium=sister_link" target="_blank" rel="noopener" data-sister="${a.id}">${a.name}</a> (${a.en}; <a href="${a.repo}" target="_blank" rel="noopener noreferrer" aria-label="${a.name} on GitHub">GitHub</a>)`).join(" · ");
+  const sisterLinks = () => FAMILY.filter((a) => a.id !== "skepsis").map((a) => `<a href="${a.url}/?utm_source=skepsis&utm_medium=sister_link" target="_blank" rel="noopener" data-sister="${a.id}" title="${a.en}">${a.name}</a>`).join("");
   /** "Pick your focus": every app in the family, Skepsis selected. Picking another one opens it. Same look as the daily-goal picker. Shown on the welcome screen (below the start button) and the Learn tab. */
   const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
   const focusPicker = () => `<section class="card focus" aria-labelledby="focus-h">
@@ -84,7 +84,7 @@
           : `<a class="goalopt" style="--app:${look.color}" href="${a.url}/?utm_source=skepsis&utm_medium=focus_picker" data-sister="${a.id}">${inner}</a>`;
       }).join("")}</div>
     </section>`;
-  const sisterNote = () => `<p class="sister">More free, open-source apps like this: ${sisterLinks()}</p>`;
+  const sisterNote = () => `<div class="sisterlist">${sisterLinks()}</div>`;
   const REPO = "https://github.com/ionpetro/skepsis";
   /** GitHub link that asks people to star the repo. `where` says which button was clicked, for analytics. */
   const starLink = (cls, where, inner) => `<a class="${cls}" href="${REPO}" target="_blank" rel="noopener" data-star="${where}" aria-label="Star Skepsis on GitHub" title="Star Skepsis on GitHub">${inner}</a>`;
@@ -121,10 +121,10 @@
   function siteNote(sisters = true, star = true) {
     const tracked = !!window.posthog;
     return `<footer class="sitenote">
-      ${sisters ? sisterNote() : ""}
-      <p><b>Skepsis is free and always will be. The code is open (MIT).</b>${tracked ? " The only thing we do is measure how it's used with PostHog, so we can make it better. No account, no ads, and session recordings hide anything you type." : " No account, no ads."}</p>
-      ${star ? `${starLink("btn ghost star-cta", "footer", `${I.github}<span>Star it on GitHub</span>`)}
-      <p class="sitenote-sub">A star helps other people find it.</p>` : ""}
+      <div class="footcol wide"><b>Skepsis is free and always will be.</b><p>The code is open (MIT).${tracked ? " The only thing we do is measure how it's used with PostHog, so we can make it better. No account, no ads, and session recordings hide anything you type." : " No account, no ads."}</p></div>
+      ${sisters ? `<div class="footcol"><b>More free apps</b>${sisterNote()}</div>` : ""}
+      ${star ? `<div class="footcol starcol">${starLink("btn ghost star-cta", "footer", `${I.github}<span>Star it on GitHub</span>`)}
+      <p class="sitenote-sub">A star helps other people find it.</p></div>` : ""}
     </footer>`;
   }
 
